@@ -132,31 +132,7 @@ volatile bool anyThreadCreated = false;
 /// entry points fall back to the static init buffer below - exactly
 /// what it exists for.
 
-Hoard::HoardHeapType * getMainHoardHeap() {
-  // Zero-initialized static buffer: no init guard. Must carry the heap
-  // type's alignment: placement-new into an under-aligned buffer is UB
-  // (GCC on x86-64 turns the alignas promise into aligned vector
-  // stores that fault).
-  alignas(Hoard::HoardHeapType)
-  static char thBuf[sizeof(Hoard::HoardHeapType)];
-  // Constant-initialized (C++20 P0883): no init guard.
-  static std::atomic<Hoard::HoardHeapType *> th { nullptr };
-  static std::atomic<bool> constructing { false };
-
-  auto * p = th.load (std::memory_order_acquire);
-  if (HL_EXPECT_TRUE(p != nullptr)) {
-    return p;
-  }
-  if (constructing.exchange (true, std::memory_order_acq_rel)) {
-    // Re-entered from within the constructor (e.g. a detoured CRT
-    // allocation on Windows), or raced by another thread mid-init:
-    // serve this request from the init buffer.
-    return nullptr;
-  }
-  p = new (thBuf) Hoard::HoardHeapType;
-  th.store (p, std::memory_order_release);
-  return p;
-}
+Hoard::HoardHeapType * getMainHoardHeap() { __builtin_trap() /* STUB: not implemented */; }
 
 TheCustomHeapType * getCustomHeap();
 
@@ -223,19 +199,9 @@ extern "C" {
   const char * const hoardInitBufferStart = initBuffer;
   const char * const hoardInitBufferEnd = initBuffer + MAX_LOCAL_BUFFER_SIZE;
 
-  HOARD_HOOK bool xxowns_active() {
-    return true;
-  }
+  HOARD_HOOK bool xxowns_active() { __builtin_trap() /* STUB: not implemented */; }
 
-  HOARD_HOOK bool xxowns (const void * ptr) {
-    if (HL_EXPECT_TRUE(Hoard::OwnershipMap<SUPERBLOCK_SIZE>::contains (ptr))) {
-      return true;
-    }
-    // Allocations served from the static init buffer before heap
-    // initialization are also ours.
-    auto * p = reinterpret_cast<const char *>(ptr);
-    return (p >= initBuffer && p < initBuffer + MAX_LOCAL_BUFFER_SIZE);
-  }
+  HOARD_HOOK bool xxowns (const void * ptr) { __builtin_trap() /* STUB: not implemented */; }
 
 }
 
@@ -249,181 +215,30 @@ extern "C" {
 #else
   HOARD_HOOK void * xxmalloc (size_t sz)
 #endif
-  {
-    // Single TLS lookup - getCustomHeap returns nullptr if not initialized
-    auto * heap = getCustomHeap();
-    if (heap != nullptr) {
-      void * ptr = heap->malloc(sz);
-      if (ptr == nullptr) {
-	fprintf(stderr, "INTERNAL FAILURE.\n");
-	abort();
-      }
-      return ptr;
-    }
-    // We still haven't initialized the heap. Satisfy this memory
-    // request from the local buffer.
-    void * ptr = initBufferPtr;
-    initBufferPtr += sz;
-    if (initBufferPtr > initBuffer + MAX_LOCAL_BUFFER_SIZE) {
-      abort();
-    }
-    {
-      static bool initialized = false;
-      if (!initialized) {
-	initialized = true;
-#if !defined(_WIN32)
-	/* fprintf(stderr, versionMessage); */
-#endif
-      }
-    }
-    return ptr;
-  }
+  { __builtin_trap() /* STUB: not implemented */; }
 
   HOARD_HOOK void xxfree (void * ptr)
-  {
-    if (HL_EXPECT_FALSE(ptr == nullptr)) {
-      return;
-    }
-    // Check init buffer first (cold path)
-    if (HL_EXPECT_FALSE(ptr >= initBuffer && ptr < initBuffer + MAX_LOCAL_BUFFER_SIZE)) {
-      return;
-    }
+  { __builtin_trap() /* STUB: not implemented */; }
 
-    // The TLAB and Hoard internals use normalize() to handle internal pointers.
-    // This allows free() of pointers from aligned_alloc to work correctly.
-    auto * heap = getCustomHeap();
-    if (HL_EXPECT_TRUE(heap != nullptr)) {
-      heap->free(ptr);
-    }
-  }
+  HOARD_HOOK void xxfree_sized(void * ptr, size_t) { __builtin_trap() /* STUB: not implemented */; }
 
-  HOARD_HOOK void xxfree_sized(void * ptr, size_t) {
-    xxfree(ptr);
-  }
-
-  HOARD_HOOK void xxfree_aligned_sized(void * ptr, size_t, size_t) {
-    xxfree(ptr);
-  }
+  HOARD_HOOK void xxfree_aligned_sized(void * ptr, size_t, size_t) { __builtin_trap() /* STUB: not implemented */; }
 
   /// Aligned allocation using Hoard's normalization.
   /// Hoard uses normalize() in the free path to round internal pointers
   /// back to their object start, so we can return internal pointers safely.
-  HOARD_HOOK void * xxmemalign (size_t alignment, size_t sz) {
-    // Check for non power-of-two alignment or zero.
-    if ((alignment == 0) || (alignment & (alignment - 1))) {
-      return nullptr;
-    }
+  HOARD_HOOK void * xxmemalign (size_t alignment, size_t sz) { __builtin_trap() /* STUB: not implemented */; }
 
-    // Alignment <= 8: every size class provides it.
-    if (alignment <= 8) {
-      return xxmalloc(sz);
-    }
+  HOARD_HOOK size_t xxmalloc_usable_size (void * ptr) { __builtin_trap() /* STUB: not implemented */; }
 
-    // Alignment 16: size classes that are multiples of 16 are 16-byte
-    // aligned (superblock data starts 16-aligned), so rounding the
-    // request up to a multiple of 16 suffices. Do NOT rely on
-    // alignof(max_align_t) here: with 8-byte-granularity size classes
-    // (24, 40, ...), plain malloc only guarantees 8-byte alignment.
-    if (alignment == 16) {
-      sz = (sz + 15) & ~(size_t) 15;
-      if (sz == 0) {
-        sz = 16;
-      }
-      return xxmalloc(sz);
-    }
+  HOARD_HOOK void * xxrealloc(void * ptr, size_t sz) { __builtin_trap() /* STUB: not implemented */; }
 
-    // Allocate enough space to satisfy alignment requirement.
-    // The extra alignment bytes ensure we can find an aligned address within.
-    size_t totalSize = sz + alignment;
-    void* ptr = xxmalloc(totalSize);
-    if (ptr == nullptr) {
-      return nullptr;
-    }
+  HOARD_HOOK void xxmalloc_lock() { __builtin_trap() /* STUB: not implemented */; }
 
-    // Calculate aligned address within the allocation.
-    uintptr_t addr = reinterpret_cast<uintptr_t>(ptr);
-    uintptr_t alignedAddr = (addr + alignment - 1) & ~(alignment - 1);
-
-    // Hoard's free path uses normalize() which will round this back to ptr.
-    return reinterpret_cast<void*>(alignedAddr);
-  }
-
-  HOARD_HOOK size_t xxmalloc_usable_size (void * ptr) {
-    // Handle init buffer pointers
-    if (ptr >= initBuffer && ptr < initBuffer + MAX_LOCAL_BUFFER_SIZE) {
-      return static_cast<size_t>((initBuffer + MAX_LOCAL_BUFFER_SIZE) - (char*)ptr);
-    }
-    auto * heap = getCustomHeap();
-    if (heap != nullptr) {
-      return heap->getSize(ptr);
-    }
-    return 0;
-  }
-
-  HOARD_HOOK void * xxrealloc(void * ptr, size_t sz) {
-    // Handle null pointer - just malloc
-    if (ptr == nullptr) {
-      return xxmalloc(sz);
-    }
-
-    // Handle zero size - free and return null (POSIX behavior)
-    if (sz == 0) {
-      xxfree(ptr);
-      return nullptr;
-    }
-
-    // Handle init buffer pointers specially
-    if (ptr >= initBuffer && ptr < initBuffer + MAX_LOCAL_BUFFER_SIZE) {
-      void * newPtr = xxmalloc(sz);
-      if (newPtr) {
-        size_t oldSize = static_cast<size_t>((initBuffer + MAX_LOCAL_BUFFER_SIZE) - (char*)ptr);
-        std::memcpy(newPtr, ptr, oldSize < sz ? oldSize : sz);
-      }
-      return newPtr;
-    }
-
-    // Get old size once
-    size_t oldSize = xxmalloc_usable_size(ptr);
-
-    // If new size fits in old allocation, return original pointer
-    if (sz <= oldSize) {
-      return ptr;
-    }
-
-    // Allocate new block
-    void * newPtr = xxmalloc(sz);
-    if (newPtr == nullptr) {
-      return nullptr;
-    }
-
-    // Copy old data and free old block
-    std::memcpy(newPtr, ptr, oldSize);
-    xxfree(ptr);
-
-    return newPtr;
-  }
-
-  HOARD_HOOK void xxmalloc_lock() {
-    // Undefined for Hoard.
-  }
-
-  HOARD_HOOK void xxmalloc_unlock() {
-    // Undefined for Hoard.
-  }
+  HOARD_HOOK void xxmalloc_unlock() { __builtin_trap() /* STUB: not implemented */; }
 
   // alloc8 expects xxcalloc
-  HOARD_HOOK void * xxcalloc(size_t count, size_t size) {
-    // Overflow check
-    size_t total = count * size;
-    if (size != 0 && total / size != count) {
-      return nullptr;
-    }
-    void * ptr = xxmalloc(total);
-    if (ptr != nullptr) {
-      std::memset(ptr, 0, total);
-    }
-    return ptr;
-  }
+  HOARD_HOOK void * xxcalloc(size_t count, size_t size) { __builtin_trap() /* STUB: not implemented */; }
 
 } // extern "C"
 

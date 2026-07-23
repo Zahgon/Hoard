@@ -31,16 +31,7 @@ extern "C" {
   __declspec(dllimport) int ReferenceWinWrapperStub;
   
   void ReferenceHoard()
-  {
-    LoadLibraryA ("libhoard.dll");
-#if 0
-    if (lib == NULL) {
-      std::cerr << "Startup error code = " << GetLastError() << std::endl;
-      abort();
-    }
-#endif
-    ReferenceWinWrapperStub = 1; 
-  }
+  { __builtin_trap() /* STUB: not implemented */; }
 
 }
 

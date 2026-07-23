@@ -62,9 +62,7 @@
 
 // Required by the replacement printf library (https://github.com/emeryberger/printf)
 extern "C" {
-  void _putchar(char ch) {
-    write(STDOUT_FILENO, &ch, 1);
-  }
+  void _putchar(char ch) { __builtin_trap() /* STUB: not implemented */; }
 }
 
 extern Hoard::HoardHeapType * getMainHoardHeap();
@@ -94,38 +92,13 @@ __thread TheCustomHeapType * theTLAB INITIAL_EXEC_ATTR = nullptr;
 
 TheCustomHeapType * initializeCustomHeap() __attribute__((constructor));
 
-TheCustomHeapType * initializeCustomHeap() {
-  auto tlab = theTLAB;
-  if (tlab == nullptr) {
-    // The main heap is nullptr while still under construction
-    // (re-entrant allocation from within its constructor); the caller
-    // then falls back to the init buffer and we retry next time.
-    auto * mainHeap = getMainHoardHeap();
-    if (mainHeap == nullptr) {
-      return nullptr;
-    }
-    new (reinterpret_cast<char *>(&tlabBuffer)) TheCustomHeapType(mainHeap);
-    tlab = reinterpret_cast<TheCustomHeapType *>(&tlabBuffer);
-    theTLAB = tlab;
-  }
-  return tlab;
-}
+TheCustomHeapType * initializeCustomHeap() { __builtin_trap() /* STUB: not implemented */; }
 
 // Get the TLAB.
 
-bool isCustomHeapInitialized() {
-  return (theTLAB != nullptr);
-}
+bool isCustomHeapInitialized() { __builtin_trap() /* STUB: not implemented */; }
 
-TheCustomHeapType * getCustomHeap() {
-  // The pointer to the TLAB itself.
-  auto tlab = theTLAB;
-  if (tlab == nullptr) {
-    tlab = initializeCustomHeap();
-    theTLAB = tlab;
-  }
-  return tlab;
-}
+TheCustomHeapType * getCustomHeap() { __builtin_trap() /* STUB: not implemented */; }
 
 
 
@@ -139,58 +112,21 @@ static pthread_once_t key_once = PTHREAD_ONCE_INIT;
 // Called when the thread goes away.  This function clears out the
 // TLAB and then reclaims the memory allocated to hold it.
 
-static void deleteThatHeap(void * p) {
-  auto * heap = reinterpret_cast<TheCustomHeapType *>(p);
-  heap->clear();
-  getMainHoardHeap()->free(reinterpret_cast<void *>(heap));
+static void deleteThatHeap(void * p) { __builtin_trap() /* STUB: not implemented */; }
 
-  // Relinquish the assigned heap.
-  getMainHoardHeap()->releaseHeap();
-  //  pthread_setspecific(theHeapKey, nullptr);
-}
-
-static void make_heap_key() {
-  if (pthread_key_create(&theHeapKey, deleteThatHeap) != 0) {
-    // This should never happen.
-  }
-}
+static void make_heap_key() { __builtin_trap() /* STUB: not implemented */; }
 
 static void initTSD() __attribute__((constructor));
 
 static bool initializedTSD = false;
 
-static void initTSD() {
-  if (!initializedTSD) {
-    // Ensure that the key is initialized -- once.
-    pthread_once(&key_once, make_heap_key);
-    initializedTSD = true;
-  }
-}
+static void initTSD() { __builtin_trap() /* STUB: not implemented */; }
 
-bool isCustomHeapInitialized() {
-  return initializedTSD;
-}
+bool isCustomHeapInitialized() { __builtin_trap() /* STUB: not implemented */; }
 
-static TheCustomHeapType * initializeCustomHeap() {
-  assert(pthread_getspecific(theHeapKey) == nullptr);
-  // Allocate a per-thread heap.
-  size_t sz = sizeof(TheCustomHeapType) + sizeof(double);
-  auto * mh = reinterpret_cast<char *>(getMainHoardHeap()->malloc(sz));
-  auto heap = new (mh) TheCustomHeapType(getMainHoardHeap());
-  // Store it in the appropriate thread-local area.
-  pthread_setspecific(theHeapKey, reinterpret_cast<void *>(heap));
-  return heap;
-}
+static TheCustomHeapType * initializeCustomHeap() { __builtin_trap() /* STUB: not implemented */; }
 
-TheCustomHeapType * getCustomHeap() {
-  TheCustomHeapType * heap;
-  initTSD();
-  heap = reinterpret_cast<TheCustomHeapType *>(pthread_getspecific(theHeapKey));
-  if (heap == nullptr) {
-    heap = initializeCustomHeap();
-  }
-  return heap;
-}
+TheCustomHeapType * getCustomHeap() { __builtin_trap() /* STUB: not implemented */; }
 
 #endif
 
@@ -214,37 +150,10 @@ extern "C" {
 
 
 // A special routine we call on thread exit to free up some resources.
-static void exitRoutine() {
-  auto * heap = initializeCustomHeap();
-
-  // Relinquish the assigned heap.
-  getMainHoardHeap()->releaseHeap();
-
-  // Clear the heap (via its destructor).
-  heap->~TheCustomHeapType();
-
-#if !defined(USE_THREAD_KEYWORD)
-  // Reclaim the memory associated with the heap (thread-specific data).
-  pthread_key_delete (theHeapKey);
-#endif
-}
+static void exitRoutine() { __builtin_trap() /* STUB: not implemented */; }
 
 extern "C" {
-  static inline void * startMeUp(void * a) {
-    initializeCustomHeap();
-    getMainHoardHeap()->findUnusedHeap();
-    auto * z = (pair<threadFunctionType, void *> *) a;
-    
-    auto f   = z->first;
-    auto arg = z->second;
-    auto result = (*f)(arg);
-
-    delete z;
-
-    exitRoutine();
-
-    return result;
-  }
+  static inline void * startMeUp(void * a) { __builtin_trap() /* STUB: not implemented */; }
 }
 
 extern volatile bool anyThreadCreated;
@@ -276,64 +185,10 @@ extern "C" int thr_create (void * stack_base,
                            void * (*start_routine)(void *),
                            void * arg,
                            long flags,
-                           thread_t * new_tid) {
-  // Force initialization of the TLAB before our first thread is created.
-  static volatile TheCustomHeapType * t = initializeCustomHeap();
-
-  char fname[] = "_thr_create";
-
-  // Instantiate the pointer to thr_create, if it hasn't been
-  // instantiated yet.
-
-  // A pointer to the library version of thr_create.
-  static thr_create_function real_thr_create =
-    (thr_create_function) dlsym (RTLD_NEXT, fname);
-
-  if (real_thr_create == nullptr) {
-    // Error. Must fail.
-    cerr << "Failure at startup: " << dlerror() << endl;
-    abort();
-  }
-
-  anyThreadCreated = true;
-
-  typedef pair<threadFunctionType, void *> argsType;
-  argsType * args =
-    new (getCustomHeap()->malloc(sizeof(argsType)))
-    argsType (start_routine, arg);
-
-  int result =
-    (*real_thr_create)(stack_base, stack_size, startMeUp, args, flags, new_tid);
-
-  return result;
-}
+                           thread_t * new_tid) { __builtin_trap() /* STUB: not implemented */; }
 
 
-extern "C" void thr_exit (void * value_ptr) {
-#if defined(__linux__) || defined(__APPLE__)
-  char fname[] = "thr_exit";
-#else
-  char fname[] = "_thr_exit";
-#endif
-
-  // Instantiate the pointer to thr_exit, if it hasn't been
-  // instantiated yet.
-
-  // A pointer to the library version of thr_exit.
-  static thr_exit_function real_thr_exit =
-    reinterpret_cast<thr_exit_function>(dlsym (RTLD_NEXT, fname));
-
-  if (real_thr_exit == nullptr) {
-    // Error. Must fail.
-    cerr << "Unable to find " << fname << " : " << dlerror() << endl;
-    abort();
-  }
-
-  // Do necessary clean-up of the TLAB and get out.
-
-  exitRoutine();
-  (*real_thr_exit)(value_ptr);
-}
+extern "C" void thr_exit (void * value_ptr) { __builtin_trap() /* STUB: not implemented */; }
 
 #endif
 
@@ -342,28 +197,7 @@ extern "C" void thr_exit (void * value_ptr) {
 // #error "This file should not be used on Mac OS platforms."
 #else
 
-extern "C" void pthread_exit (void *value_ptr) {
-#if defined(__linux__) || defined(__APPLE__)
-  char fname[] = "pthread_exit";
-#else
-  char fname[] = "_pthread_exit";
-#endif
-
-  // Instantiate the pointer to pthread_exit, if it hasn't been
-  // instantiated yet.
-
-  // A pointer to the library version of pthread_exit.
-  static pthread_exit_function real_pthread_exit = 
-    reinterpret_cast<pthread_exit_function>
-    (reinterpret_cast<intptr_t>(dlsym(RTLD_NEXT, fname)));
-
-  // Do necessary clean-up of the TLAB and get out.
-  exitRoutine();
-  (*real_pthread_exit)(value_ptr);
-
-  // We should not get here, but doing so disables a warning.
-  exit(0);
-}
+extern "C" void pthread_exit (void *value_ptr) { __builtin_trap() /* STUB: not implemented */; }
 
 extern "C" int pthread_create (pthread_t *thread,
                                const pthread_attr_t *attr,

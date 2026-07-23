@@ -26,9 +26,7 @@
 
 // Required by the replacement printf library (https://github.com/emeryberger/printf)
 extern "C" {
-  void _putchar(char ch) {
-    write(STDOUT_FILENO, &ch, 1);
-  }
+  void _putchar(char ch) { __builtin_trap() /* STUB: not implemented */; }
 }
 
 extern Hoard::HoardHeapType * getMainHoardHeap();
@@ -49,86 +47,31 @@ static pthread_once_t key_once = PTHREAD_ONCE_INIT;
 // inline them; only the first-access slow path lives here.
 //----------------------------------------------------------------------
 
-static inline TheCustomHeapType* getTlsHeap() {
-  return hoardGetTlsHeap();
-}
+static inline TheCustomHeapType* getTlsHeap() { __builtin_trap() /* STUB: not implemented */; }
 
-static inline void setTlsHeap(TheCustomHeapType* value) {
-  hoardSetTlsHeap(value);
-}
+static inline void setTlsHeap(TheCustomHeapType* value) { __builtin_trap() /* STUB: not implemented */; }
 
 // Called when the thread goes away. This clears out the TLAB and then
 // reclaims the memory allocated to hold it. It also clears both TLS
 // locations so explicit pthread_exit cleanup and pthread-key cleanup do
 // not run twice for the same thread.
-static void destroyThatHeap(TheCustomHeapType * heap) {
-  if (heap == nullptr) {
-    return;
-  }
-  heap->clear();
+static void destroyThatHeap(TheCustomHeapType * heap) { __builtin_trap() /* STUB: not implemented */; }
 
-  // CPU-based heap selection does not use the thread heap map, so avoid
-  // taking the global heap-map lock on every thread exit in that mode.
-#if defined(HOARD_DISABLE_CPU_HEAP_SELECTION)
-  getMainHoardHeap()->releaseHeap();
-#endif
+static void deleteThatHeap(void * p) { __builtin_trap() /* STUB: not implemented */; }
 
-  pthread_setspecific(theHeapKey, nullptr);
-  setTlsHeap(nullptr);
-  getMainHoardHeap()->free(heap);
-}
-
-static void deleteThatHeap(void * p) {
-  destroyThatHeap(reinterpret_cast<TheCustomHeapType *>(p));
-}
-
-static void make_heap_key() {
-  if (pthread_key_create(&theHeapKey, deleteThatHeap) != 0) {
-    // This should never happen.
-  }
-}
+static void make_heap_key() { __builtin_trap() /* STUB: not implemented */; }
 
 static bool initializedTSD = false;
 
-static bool initTSD() {
-  if (!initializedTSD) {
-    // Ensure that the key is initialized -- once.
-    pthread_once(&key_once, make_heap_key);
-    initializedTSD = true;
-  }
-  return true;
-}
+static bool initTSD() { __builtin_trap() /* STUB: not implemented */; }
 
-bool isCustomHeapInitialized() {
-  return initializedTSD;
-}
+bool isCustomHeapInitialized() { __builtin_trap() /* STUB: not implemented */; }
 
-static TheCustomHeapType * initializeCustomHeap() {
-  // Allocate a per-thread heap. The main heap is nullptr while it is
-  // still under construction (re-entrant allocation from within its
-  // constructor); the caller then falls back to the init buffer.
-  auto * mainHeap = getMainHoardHeap();
-  if (mainHeap == nullptr) {
-    return nullptr;
-  }
-  size_t sz = sizeof(TheCustomHeapType);
-  char * mh = reinterpret_cast<char *>(mainHeap->malloc(sz));
-  if (mh == nullptr) {
-    return nullptr;
-  }
-  TheCustomHeapType * heap = new (mh) TheCustomHeapType(mainHeap);
-  // Store in both fast TLS slot (for hot path) and pthread_key (for destructor).
-  setTlsHeap(heap);
-  pthread_setspecific(theHeapKey, heap);
-  return heap;
-}
+static TheCustomHeapType * initializeCustomHeap() { __builtin_trap() /* STUB: not implemented */; }
 
 // Slow path for the inline getCustomHeap() in mactlsfast.h:
 // first access on this thread, initialize.
-TheCustomHeapType * hoardSlowGetCustomHeap() {
-  initTSD();
-  return initializeCustomHeap();
-}
+TheCustomHeapType * hoardSlowGetCustomHeap() { __builtin_trap() /* STUB: not implemented */; }
 
 
 //
@@ -143,35 +86,10 @@ extern "C" {
 // A special routine we call on explicit pthread_exit and on normal returns
 // from the wrapper. Threads not created through our wrapper are cleaned by
 // the pthread-key destructor above.
-static void exitRoutine() {
-  destroyThatHeap(getTlsHeap());
-}
+static void exitRoutine() { __builtin_trap() /* STUB: not implemented */; }
 
 extern "C" {
-  static inline void * startMeUp(void * a) {
-    // Make sure that the custom heap has been initialized; exitRoutine()
-    // below handles normal returns, while xxpthread_exit handles explicit
-    // pthread_exit() from inside the user function.
-    getCustomHeap();
-
-#if defined(HOARD_DISABLE_CPU_HEAP_SELECTION)
-    getMainHoardHeap()->findUnusedHeap();
-#endif
-
-    // Extract the pair elements (function, argument).
-    pair<threadFunctionType, void *> * z
-      = reinterpret_cast<pair<threadFunctionType, void *> *>(a);
-
-    threadFunctionType fun = z->first;
-    void * arg = z->second;
-
-    // Execute the function.
-    void * result = (*fun)(arg);
-
-    getCustomHeap()->free(a);
-    exitRoutine();
-    return result;
-  }
+  static inline void * startMeUp(void * a) { __builtin_trap() /* STUB: not implemented */; }
 }
 
 
@@ -184,31 +102,12 @@ extern volatile bool anyThreadCreated;
 // free up the TLAB.
 
 
-extern "C" void xxpthread_exit(void * value_ptr) {
-  // Clean up before pthread_exit tears the thread down; exitRoutine clears
-  // the pthread key so the key destructor will not repeat the work.
-  exitRoutine();
-  pthread_exit(value_ptr);
-}
+extern "C" void xxpthread_exit(void * value_ptr) { __builtin_trap() /* STUB: not implemented */; }
 
 extern "C" int xxpthread_create(pthread_t *thread,
                                 const pthread_attr_t *attr,
                                 void * (*start_routine)(void *),
-                                void * arg) {
-  // Must be the *calling* thread's heap, fetched on every call: a static
-  // would pin every future pthread_create to the first creator's TLAB, which
-  // is destroyed when that thread exits (threads here spawn other threads).
-  TheCustomHeapType * t = getCustomHeap();
-
-  anyThreadCreated = true;
-
-  pair<threadFunctionType, void *> * args =
-    new (t->malloc(sizeof(pair<threadFunctionType, void *>)))
-    pair<threadFunctionType, void *>(start_routine, arg);
-
-  int result = pthread_create(thread, attr, startMeUp, args);
-  return result;
-}
+                                void * arg) { __builtin_trap() /* STUB: not implemented */; }
 
 
 MAC_INTERPOSE(xxpthread_create, pthread_create);

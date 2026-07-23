@@ -26,21 +26,17 @@ public:
 
   Item()
     : _hash (0)
-  {}
+  { __builtin_trap() /* STUB: not implemented */; }
 
   Item (unsigned long value,
 	string s)
     : _hash (value),
       _str (s)
-  {}
+  { __builtin_trap() /* STUB: not implemented */; }
 
-  unsigned long hashCode() const {
-    return _hash;
-  }
+  unsigned long hashCode() const { __builtin_trap() /* STUB: not implemented */; }
 
-  const string& getString() const {
-    return _str;
-  }
+  const string& getString() const { __builtin_trap() /* STUB: not implemented */; }
 
 private:
   unsigned long _hash;
@@ -49,27 +45,4 @@ private:
 
 int
 main()
-{
-  const unsigned int NUM_ITERATIONS = 100000;
-  DynamicHashTable<Item, 2, 128> dh;
-
-  for (unsigned int i = 0; i < NUM_ITERATIONS; i++) {
-    stringstream ss;
-    ss << "foo:" << i;
-    dh.insert (Item (i, ss.str()));
-  }
-
-  Item k;
-  for (unsigned int i = 0; i < 100000; i++) {
-    bool r0 = dh.erase (rand() % NUM_ITERATIONS);
-  }
-
-  for (unsigned int i = 0; i < NUM_ITERATIONS-1; i++) {
-    bool r = dh.get (i, k);
-    cout << "r = " << r << endl;
-    //    assert (r);
-  }
-
-
-  return 0;
-}
+{ __builtin_trap() /* STUB: not implemented */; }
